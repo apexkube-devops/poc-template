@@ -1,0 +1,31 @@
+# Vault Secrets Operator copies secret/k8s/<app>/app into the Secret "app-secrets",
+# which the Deployment reads with envFrom. The deploy workflow sets the role and
+# path to this app's name. Add values with:
+#   vault kv put secret/k8s/<app>/app KEY=value
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: app
+spec:
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    role: set-by-deploy-workflow
+    serviceAccount: default
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: app
+spec:
+  vaultAuthRef: app
+  type: kv-v2
+  mount: secret
+  path: set-by-deploy-workflow
+  refreshAfter: 5m
+  destination:
+    name: app-secrets
+    create: true
+  rolloutRestartTargets:
+    - kind: Deployment
+      name: app

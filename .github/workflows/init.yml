@@ -1,0 +1,49 @@
+# Runs once in a repo made from this template: renames the project to the repo
+# name and removes .template-init. Does nothing in poc-template itself or afterwards.
+name: init
+
+on:
+  push:
+    branches: [main]
+    paths: [.template-init]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  init:
+    if: github.repository != 'apexkube-devops/poc-template'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check this repo still needs init
+        id: needed
+        run: |
+          if [ -f .template-init ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "Already initialised."; fi
+
+      - name: Rename project to the repo name
+        if: steps.needed.outputs.run == 'true'
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          name="${REPO_NAME,,}"
+          if ! [[ "$name" =~ ^[a-z]([a-z0-9-]{0,30}[a-z0-9])?$ ]]; then
+            echo "::error::Repo name must be lowercase letters, digits and '-', at most 32 characters (it becomes the app and namespace name)."
+            exit 1
+          fi
+          sed -i "s/^name = \"poc-template\"/name = \"${name}\"/" pyproject.toml
+          sed -i "s/app_name: str = \"poc-template\"/app_name: str = \"${name}\"/" src/app/config.py
+          sed -i "s/^APP_NAME=poc-template/APP_NAME=${name}/" .env.example
+          sed -i "s/poc-template:local/${name}:local/" compose.yaml
+          sed -i "1s/.*/# ${name}/" README.md
+          git rm -q .template-init   # init.yml stays; it does nothing once this file is gone
+
+      - name: Commit
+        if: steps.needed.outputs.run == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "Rename project to ${{ github.event.repository.name }}"
+          git push

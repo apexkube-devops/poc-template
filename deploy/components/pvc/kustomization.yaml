@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - pvc.yaml
+patches:
+  - target: { kind: Deployment, name: app }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value: { name: data, persistentVolumeClaim: { claimName: app-data } }
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value: { name: data, mountPath: /data }
+      # One node's local disk: run a single replica and don't overlap pods on update.
+      - op: replace
+        path: /spec/replicas
+        value: 1
+      - op: add
+        path: /spec/strategy
+        value: { type: Recreate }

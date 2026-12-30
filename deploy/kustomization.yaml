@@ -1,0 +1,10 @@
+# What gets deployed. Switch components on by uncommenting them.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - base
+components: []
+#  - components/vault-secret   # secrets from Vault at secret/k8s/<app>/app
+#  - components/configmap      # non-secret settings (edit components/configmap/)
+#  - components/cronjob        # a scheduled job using the same image
+#  - components/pvc            # a local-path volume mounted at /data (cache only)

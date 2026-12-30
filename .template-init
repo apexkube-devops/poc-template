@@ -1,0 +1,2 @@
+This file tells .github/workflows/init.yml to rename the project once.
+It is deleted by that workflow. Don't remove it from poc-template.
