@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>POC</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <main>
+    <h1 id="title">POC</h1>
+    <p class="muted">Version <span id="version">…</span></p>
+    <form id="hello-form">
+      <label for="name">Name</label>
+      <input id="name" name="name" value="world" autocomplete="off">
+      <button type="submit">Say hello</button>
+    </form>
+    <p id="result" aria-live="polite"></p>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

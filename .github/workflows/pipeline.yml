@@ -1,0 +1,26 @@
+# Lint, test and (on main, once onboarded) build and deploy, using the shared
+# workflows in apexkube-devops/poc-platform.
+name: pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:   # "Run workflow" redeploys main
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: apexkube-devops/poc-platform/.github/workflows/ci.yml@v1
+
+  deploy:
+    needs: ci
+    # Skipped until the repo is onboarded (onboard-app sets APP_NAME).
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.APP_NAME != ''
+    permissions:
+      contents: read
+      packages: write
+    uses: apexkube-devops/poc-platform/.github/workflows/build-deploy.yml@v1
+    secrets: inherit

@@ -1,0 +1,19 @@
+# Runs the same image you deploy. `make image && docker compose up`
+# Add `--profile ollama` to start a local Ollama when you're away from the LLM box.
+services:
+  app:
+    build:
+      context: .
+      args: { APP_VERSION: local }
+    image: poc-template:local
+    ports: ["8080:8080"]
+    env_file:
+      - path: .env
+        required: false
+  ollama:
+    profiles: [ollama]
+    image: ollama/ollama:0.6.8
+    ports: ["11434:11434"]
+    volumes: [ollama-data:/root/.ollama]
+volumes:
+  ollama-data:
