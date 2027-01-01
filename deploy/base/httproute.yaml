@@ -1,4 +1,4 @@
-# Published at http://<app>.apexkube.xyz/ on the shared Gateway (192.168.2.240).
+# Published at http://<app>.lab.apexkube.xyz/ on the shared Gateway (192.168.2.240).
 # The deploy workflow sets the hostname from the APP_HOSTNAME variable.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

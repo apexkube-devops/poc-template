@@ -2,7 +2,7 @@
 
 Starter for proof-of-concept apps in `apexkube-devops`: a FastAPI API with a simple
 web page, tests, a container image, and a pipeline that deploys to the homelab
-cluster at `http://<app>.apexkube.xyz/` on every push to `main`.
+cluster at `http://<app>.lab.apexkube.xyz/` on every push to `main`.
 
 The design and decisions are in the plan: [poc-platform/docs/PLAN.md](https://github.com/apexkube-devops/poc-platform/blob/main/docs/PLAN.md).
 
@@ -62,8 +62,9 @@ deploy/kustomization.yaml  what gets deployed; switch components on here
 | No `namespace:` in manifests | the deploy token only works in the app's namespace |
 | 1 CPU / 1 GiB requested, 2 CPU / 2 GiB limit, 10 pods per namespace | namespace quota |
 
-The site is plain HTTP on the LAN. Point `*.apexkube.xyz` at `192.168.2.240`, or
-test with `curl -H 'Host: <app>.apexkube.xyz' http://192.168.2.240/`.
+The site is plain HTTP on the LAN. `*.lab.apexkube.xyz` already points at the Gateway
+(`192.168.2.240`), so it answers from inside the network only. Without DNS, test with
+`curl -H 'Host: <app>.lab.apexkube.xyz' http://192.168.2.240/`.
 
 ## Rolling back
 
