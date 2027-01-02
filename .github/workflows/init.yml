@@ -1,11 +1,12 @@
 # Runs once in a repo made from this template: renames the project to the repo
 # name and removes .template-init. Does nothing in poc-template itself or afterwards.
+# GitHub doesn't run workflows for the commit that creates a repo from a template,
+# so this runs on the repo's first push to main (or from Actions -> init -> Run workflow).
 name: init
 
 on:
   push:
     branches: [main]
-    paths: [.template-init]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +14,10 @@ permissions:
 
 jobs:
   init:
-    if: github.repository != 'apexkube-devops/poc-template'
+    # Only the first push (run 1) or a manual run; later pushes skip without a runner.
+    if: >-
+      github.repository != 'apexkube-devops/poc-template' &&
+      (github.event_name == 'workflow_dispatch' || github.run_number == 1)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

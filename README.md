@@ -11,8 +11,9 @@ The design and decisions are in the plan: [poc-platform/docs/PLAN.md](https://gi
 1. On this repo, click **Use this template → Create a new repository** in
    `apexkube-devops`. The repo name becomes the app name, namespace and hostname:
    lowercase letters, digits and `-`, at most 32 characters.
-2. The **init** workflow renames the project to the repo name. If it didn't run on
-   its own, start it from **Actions → init → Run workflow**.
+2. Rename the project to the repo name: open **Actions → init → Run workflow**. (It
+   also runs by itself on your first push to `main`, because GitHub doesn't run
+   workflows for the commit that creates the repo.)
 3. Run **onboard-app** in `apexkube-devops/platform-admin` with the app name and
    repo. Until then, the pipeline lints and tests but skips the deploy.
 4. If the app needs secrets, store them in Vault and switch on the `vault-secret`
