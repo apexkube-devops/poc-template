@@ -134,6 +134,47 @@ git revert <commit> && git push
 For a quick fix, `kubectl -n <app> rollout undo deploy/app` works too, but the next push
 redeploys `main`.
 
+## Move a POC from lab to a public domain
+
+**Not possible yet.** Every POC today is published at `<app>.lab.apexkube.xyz`, which
+points at `192.168.2.240`, an address on the home network. Nothing built here accepts
+traffic from the internet, and there's no HTTPS. This section says what has to be
+built first, and the steps that will apply once it is.
+
+### What has to be built first (once, in the platform)
+
+| Piece | Why | Status |
+|---|---|---|
+| A way in from the internet: a Cloudflare Tunnel, or ports 80/443 forwarded on the home router to the cluster | `192.168.2.240` can't be reached from outside | Not built |
+| A separate public Gateway, used only by apps marked public | The current Gateway answers for any hostname, so opening it up would expose every lab app | Not built |
+| cert-manager with Let's Encrypt | Public sites need HTTPS | Not built |
+| A public domain choice in onboard-app (`POC_DOMAINS` in platform-admin's `scripts/common.sh`) and in the deploy workflow | onboard-app only offers `lab.apexkube.xyz` today | Not built |
+| A DNS record at the registrar for each public name (`www.apexkube.xyz` or `<app>.apexkube.xyz`), pointing at the tunnel or the home IP | So the name reaches the way in | Not built |
+
+### Get the app ready while it's still in lab
+
+These apply now and don't depend on the pieces above:
+
+- Keep every secret in Vault, never in the repo or the image. The repo is public.
+- Put a login in front of anything that shouldn't be open to everyone.
+- Remove test pages, sample data and debug settings.
+- Take out the `noindex` tag if search engines should find the site (poc-web has one).
+- Check the app copes with restarts and two pods, or switch on `pvc` knowing it means
+  one pod on one node's disk, with no backup.
+
+### Move it (planned steps, once the platform pieces exist)
+
+1. Add the DNS record for the public name at the registrar.
+2. Run **onboard-app** again with the public domain or name, so the repo's
+   `APP_HOSTNAME` changes and the app's route moves to the public Gateway.
+3. Push to `main` or run the pipeline. It redeploys on the public name, and
+   cert-manager fetches its HTTPS certificate.
+4. Check `https://<name>/` from outside the home network, for example on mobile data.
+
+The exact inputs for step 2 will be written here once that piece is built. Until
+then, don't forward router ports to `192.168.2.240`: the lab Gateway answers for
+any hostname, so every lab app would be open to the internet.
+
 ## Remove a POC
 
 In `apexkube-devops/platform-admin`, open **Actions → offboard-app → Run workflow**
