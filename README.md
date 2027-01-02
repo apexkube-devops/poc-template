@@ -141,16 +141,16 @@ lab Gateway (`192.168.2.240`), over plain HTTP with no login. There's no HTTPS a
 Gateway meant for public apps. This section says what has to be built first, and the
 steps that will apply once it is.
 
-> **Warning:** the home router forwards ports 80 and 443 to the lab Gateway. That
-> Gateway answers for any hostname, so every lab app can be reached from the internet
-> through the home IP address. Switch those forwards off until the public Gateway below
-> exists, or point them at it once it does.
+> **Keep the router away from the lab Gateway.** The lab Gateway (`192.168.2.240`)
+> answers for any hostname, so forwarding ports to it would open every lab app to the
+> internet. The router's 80 and 443 go to `192.168.2.241`, the address planned for the
+> public Gateway; no other Service should hold that address.
 
 ### What has to be built first (once, in the platform)
 
 | Piece | Why | Status |
 |---|---|---|
-| A way in from the internet: ports 80/443 forwarded on the home router (or a Cloudflare Tunnel) | So outside traffic reaches the cluster | Exists, but points at the lab Gateway; move it to the public Gateway |
+| A way in from the internet: ports 80/443 forwarded on the home router | So outside traffic reaches the cluster | Exists: forwarded to `192.168.2.241`, where the public Gateway will sit |
 | A separate public Gateway, used only by apps marked public | The current Gateway answers for any hostname, so opening it up would expose every lab app | Not built |
 | cert-manager with Let's Encrypt | Public sites need HTTPS | Not built |
 | A public domain choice in onboard-app (`POC_DOMAINS` in platform-admin's `scripts/common.sh`) and in the deploy workflow | onboard-app only offers `lab.apexkube.xyz` today | Not built |
