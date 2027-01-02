@@ -136,16 +136,21 @@ redeploys `main`.
 
 ## Move a POC from lab to a public domain
 
-**Not possible yet.** Every POC today is published at `<app>.lab.apexkube.xyz`, which
-points at `192.168.2.240`, an address on the home network. Nothing built here accepts
-traffic from the internet, and there's no HTTPS. This section says what has to be
-built first, and the steps that will apply once it is.
+**Not possible yet.** Every POC today is published at `<app>.lab.apexkube.xyz` on the
+lab Gateway (`192.168.2.240`), over plain HTTP with no login. There's no HTTPS and no
+Gateway meant for public apps. This section says what has to be built first, and the
+steps that will apply once it is.
+
+> **Warning:** the home router forwards ports 80 and 443 to the lab Gateway. That
+> Gateway answers for any hostname, so every lab app can be reached from the internet
+> through the home IP address. Switch those forwards off until the public Gateway below
+> exists, or point them at it once it does.
 
 ### What has to be built first (once, in the platform)
 
 | Piece | Why | Status |
 |---|---|---|
-| A way in from the internet: a Cloudflare Tunnel, or ports 80/443 forwarded on the home router to the cluster | `192.168.2.240` can't be reached from outside | Not built |
+| A way in from the internet: ports 80/443 forwarded on the home router (or a Cloudflare Tunnel) | So outside traffic reaches the cluster | Exists, but points at the lab Gateway; move it to the public Gateway |
 | A separate public Gateway, used only by apps marked public | The current Gateway answers for any hostname, so opening it up would expose every lab app | Not built |
 | cert-manager with Let's Encrypt | Public sites need HTTPS | Not built |
 | A public domain choice in onboard-app (`POC_DOMAINS` in platform-admin's `scripts/common.sh`) and in the deploy workflow | onboard-app only offers `lab.apexkube.xyz` today | Not built |
@@ -172,8 +177,8 @@ These apply now and don't depend on the pieces above:
 4. Check `https://<name>/` from outside the home network, for example on mobile data.
 
 The exact inputs for step 2 will be written here once that piece is built. Until
-then, don't forward router ports to `192.168.2.240`: the lab Gateway answers for
-any hostname, so every lab app would be open to the internet.
+then, keep router ports away from `192.168.2.240`: the lab Gateway answers for any
+hostname, so forwarding to it opens every lab app to the internet.
 
 ## Remove a POC
 
