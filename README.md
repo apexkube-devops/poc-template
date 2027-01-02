@@ -8,22 +8,156 @@ The design and decisions are in the plan: [poc-platform/docs/PLAN.md](https://gi
 
 ## Start a new POC
 
-1. On this repo, click **Use this template → Create a new repository** in
-   `apexkube-devops`. The repo name becomes the app name, namespace and hostname:
-   lowercase letters, digits and `-`, at most 32 characters.
-2. Rename the project to the repo name: open **Actions → init → Run workflow**. (It
-   also runs by itself on your first push to `main`, because GitHub doesn't run
-   workflows for the commit that creates the repo.)
-3. Run **onboard-app** in `apexkube-devops/platform-admin` with the app name and
-   repo. Until then, the pipeline lints and tests but skips the deploy.
-4. If the app needs secrets, store them in Vault and switch on the `vault-secret`
-   component in `deploy/kustomization.yaml`:
-   ```bash
-   vault kv put secret/k8s/<app>/app API_KEY=-
-   ```
-5. Push to `main`. **Actions → pipeline** builds, deploys and shows the URL in the
-   run summary.
-6. When you're done with it, run **offboard-app** and archive the repo.
+Five steps. `<app>` below is your repo name.
+
+### 1. Pick a name and create the repo
+
+The repo name becomes the app name, its Kubernetes namespace and its hostname, so it
+must be lowercase letters, digits and `-`, start with a letter, and be at most 32
+characters (for example `poc-web`).
+
+On GitHub: open this repo, click **Use this template → Create a new repository**,
+choose owner `apexkube-devops`, type the name, and pick **Public**.
+
+Or from a terminal:
+
+```bash
+gh repo create apexkube-devops/<app> --template apexkube-devops/poc-template --public --clone
+cd <app>
+```
+
+### 2. Rename the project (init)
+
+The **init** workflow swaps `poc-template` for `<app>` in `pyproject.toml`,
+`src/app/config.py`, `.env.example`, `compose.yaml` and this README's title, deletes
+`.template-init`, and commits "Rename project to <app>". It runs once and does
+nothing after that.
+
+GitHub doesn't run workflows for the commit that creates a repo, so start it yourself:
+**Actions → init → Run workflow**, or
+
+```bash
+gh workflow run init.yml -R apexkube-devops/<app>
+```
+
+(It also runs by itself on your first push to `main`.) Then `git pull` so your clone
+has the rename.
+
+### 3. Onboard it (once)
+
+In `apexkube-devops/platform-admin`, open **Actions → onboard-app → Run workflow**
+on `main` and fill in:
+
+| Input | Value |
+|---|---|
+| app | `<app>` |
+| repo | `apexkube-devops/<app>` |
+| domain | `lab.apexkube.xyz` (the default) |
+| rotate_token | leave off (tick it only to issue a new deploy token) |
+
+Or from a terminal:
+
+```bash
+gh workflow run onboard-app.yml -R apexkube-devops/platform-admin \
+  -f app=<app> -f repo=apexkube-devops/<app>
+```
+
+This makes the `<app>` namespace (with its quota and pod security settings), a deploy
+token that only works there, the image pull secret, a Vault role that reads
+`secret/k8s/<app>/*`, and the repo's `KUBE_TOKEN` and `KUBE_CA` secrets and
+`KUBE_NAMESPACE`, `APP_NAME` and `APP_HOSTNAME` variables. It's safe to run again.
+Until it has run, the pipeline lints and tests but skips the deploy.
+
+### 4. Deploy
+
+Push to `main`, or open **Actions → pipeline → Run workflow** to deploy what's on
+`main` now. The pipeline lints and tests, builds the image to
+`ghcr.io/apexkube-devops/<app>`, deploys it, waits for the rollout, checks `/healthz`
+through the Service, and puts the URL in the run summary.
+
+Open `http://<app>.lab.apexkube.xyz/`. The `*.lab.apexkube.xyz` DNS record points at the
+Gateway (`192.168.2.240`), so it answers on the home network only, over plain HTTP.
+Without DNS, test with:
+
+```bash
+curl -H 'Host: <app>.lab.apexkube.xyz' http://192.168.2.240/
+```
+
+### 5. Build the app
+
+Replace the sample in `src/app/` with your app, and keep the rules in
+[Rules the cluster enforces](#rules-the-cluster-enforces). Work on a branch and open a
+pull request: pull requests lint and test only, and merging to `main` deploys.
+
+## Switch on optional pieces
+
+Each piece is a Kustomize component listed in `deploy/kustomization.yaml`. To switch one
+on, replace `components: []` with a list and uncomment the lines you want, for example:
+
+```yaml
+components:
+  - components/vault-secret   # secrets from Vault at secret/k8s/<app>/app
+  - components/cronjob        # a scheduled job using the same image
+```
+
+To switch everything off again, go back to `components: []`. The next push to `main`
+applies the change.
+
+| Component | What it adds | Before you switch it on |
+|---|---|---|
+| `vault-secret` | Copies the keys at `secret/k8s/<app>/app` into the Secret `app-secrets`, loaded as environment variables. Changing a value in Vault restarts the app within 5 minutes. | Put at least one key in Vault (below). |
+| `configmap` | Non-secret settings as environment variables (ConfigMap `app-config`). | Edit the values in `deploy/components/configmap/kustomization.yaml`. |
+| `cronjob` | A CronJob `app-job` that runs your image on a schedule (weekdays at 4:30 PM Toronto time to start). | Set `schedule` and `command` in `deploy/components/cronjob/cronjob.yaml`. |
+| `pvc` | A 1 GiB volume mounted at `/data`. It lives on one node's disk, isn't backed up, and limits the app to one pod. Use it as a cache only. | Nothing. |
+
+Store a secret for the app (the `vault` CLI, logged in to the homelab Vault):
+
+```bash
+vault kv put secret/k8s/<app>/app API_KEY=-          # reads the value from stdin
+vault kv patch secret/k8s/<app>/app OTHER_KEY=value  # add a key, keep the rest
+```
+
+Each key becomes an environment variable with the same name. To use one as a setting,
+add a matching field to `Settings` in `src/app/config.py` (for `API_KEY`, `api_key: str = ""`).
+Locally, put the same names in `.env`.
+
+## Roll back
+
+If a deploy is broken, the old pods keep serving: the rollout waits for the new pods to
+pass `/healthz`, and the run fails after about 3 minutes. To go back, revert the bad
+commit and push:
+
+```bash
+git revert <commit> && git push
+```
+
+For a quick fix, `kubectl -n <app> rollout undo deploy/app` works too, but the next push
+redeploys `main`.
+
+## Remove a POC
+
+In `apexkube-devops/platform-admin`, open **Actions → offboard-app → Run workflow**
+with app `<app>`, repo `apexkube-devops/<app>`, and the app name typed again in
+**confirm**. It deletes the namespace and everything in it (volume included), the Vault
+role and policy, and the repo's deploy secrets and variables. It leaves the repo, and
+the values in Vault at `secret/k8s/<app>/`. Remove those by hand if you're done with
+them:
+
+```bash
+vault kv metadata delete secret/k8s/<app>/app
+```
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| Runs sit at "Waiting for a runner" | Check that the org's Actions settings allow the new repo. |
+| init fails on the repo name | Rename the repo to lowercase letters, digits and `-`, then run init again. |
+| pipeline says "Repo not onboarded" | Run onboard-app (step 3). |
+| The deploy job is skipped | The repo isn't onboarded yet, or the run was for a pull request. |
+| "Manifests must not set namespace" | Remove `namespace:` from files in `deploy/`. |
+| Rollout times out | The new pods don't pass `/healthz` on port 8080. See the pod logs: `kubectl -n <app> logs deploy/app`. |
+| "exceeded quota" | The namespace allows 2 CPU and 10 pods in total. Lower `replicas` or the pod limits. |
 
 ## Work on it locally
 
@@ -62,12 +196,3 @@ deploy/kustomization.yaml  what gets deployed; switch components on here
 | Build for linux/amd64 | the nodes are x86_64 |
 | No `namespace:` in manifests | the deploy token only works in the app's namespace |
 | 1 CPU / 1 GiB requested, 2 CPU / 2 GiB limit, 10 pods per namespace | namespace quota |
-
-The site is plain HTTP on the LAN. `*.lab.apexkube.xyz` already points at the Gateway
-(`192.168.2.240`), so it answers from inside the network only. Without DNS, test with
-`curl -H 'Host: <app>.lab.apexkube.xyz' http://192.168.2.240/`.
-
-## Rolling back
-
-Revert the bad commit and push. For a quick fix, `kubectl -n <app> rollout undo
-deploy/app` works too, but the next push redeploys `main`.
